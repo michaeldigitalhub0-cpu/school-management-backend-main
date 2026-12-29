@@ -1,4 +1,3 @@
-
 class ErrorHandler extends Error {
     constructor(message = 'Internal server error', statusCode = 500) {
         super(message);
@@ -7,7 +6,7 @@ class ErrorHandler extends Error {
 }
 
 class ValidationErrorHandler extends ErrorHandler {
-    constructor(message = 'Invalid credentals', statusCode = 403) {
+    constructor(message = 'Invalid credentials', statusCode = 403) {
         super(message, statusCode)
     }
 }
@@ -28,15 +27,16 @@ const mysqlErrors = {
     ER_CHECK_CONSTRAINT_VIOLATED: [400, 'Value not allowed']
 };
 
+// eslint-disable-next-line no-unused-vars
 const AppError = (error, request, response, next) => {
     const mapped = mysqlErrors[error.code];
 
-    const status = error.statusCode || (mapped && mapped[0]) || 500;
+    const status = error.statusCode || error.status || (mapped && mapped[0]) || 500;
     const message = error.statusCode
         ? error.message
-        : mapped ? mapped[1] : 'Internal server error';
+        : mapped ? mapped[1] : status < 500 ? error.message : 'Internal server error';
 
-    if (status === 500) console.log(error.message);
+    if (status >= 500 || status >= 400) console.error(error);
 
     response.status(status).json({ success: false, message });
 };

@@ -1,14 +1,22 @@
-
 const { ValidationErrorHandler } = require('./errorHandler');
 
 const validateSchema = (schema) => async (req, res, next) => {
     try {
-        await schema.validateAsync(req.body);
+        await schema.validateAsync(req.body || {});
     } catch (error) {
-        if (process.env.NODE_ENV !== 'production') console.log(error);
-        return next(new ValidationErrorHandler(error.details[0].message, 400));
+        const message = error.details ? error.details[0].message : 'Invalid request';
+        return next(new ValidationErrorHandler(message, 400));
     }
     next();
 };
 
-module.exports = { validateSchema };
+const validateRole = (...validRoles) => {
+    return (req, res, next) => {
+        if (!validRoles.includes(req.user.user_role)) {
+            next(new ValidationErrorHandler('forbidden', 403));
+            return;
+        }
+        next();
+    };
+}
+module.exports = { validateSchema, validateRole };

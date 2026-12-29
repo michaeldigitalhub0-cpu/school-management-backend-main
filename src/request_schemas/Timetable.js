@@ -11,7 +11,7 @@ exports.timetableSchema = joi.object({
     class_arm: joi.string().regex(/^CLA\d{6}$/).required(),
     period: joi.array().items(
         joi.object({
-            time: joi.string().regex(/^\d{2}:\d{2}\-\d{2}:\d{2}?$/).required(),
+            time: joi.string().regex(/^\d{2}:\d{2}-\d{2}:\d{2}$/).required(),
             monday: daySlot,
             tuesday: daySlot,
             wednesday: daySlot,

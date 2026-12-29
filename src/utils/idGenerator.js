@@ -1,10 +1,12 @@
 const connectionPool = require('../config/database');
 
 const sources = Object.freeze({
-    admin: { prefix: 'ADM', table: 'users', column: 'user_id' },
-    teacher: { prefix: 'TCH', table: 'users', column: 'user_id' },
-    student: { prefix: 'STU', table: 'users', column: 'user_id' },
-    guardian: { prefix: 'GUR', table: 'student_guardian', column: 'guardian_id' },
+    expenditure: { prefix: 'EXP', table: 'expenditure', column: 'expenditure_id' },
+    budget: { prefix: 'BUD', table: 'budget', column: 'budget_id' },
+    admin: { prefix: 'ADM', table: 'user', column: 'user_id' },
+    staff: { prefix: 'STF', table: 'user', column: 'user_id' },
+    student: { prefix: 'STU', table: 'user', column: 'user_id' },
+    guardian: { prefix: 'GUR', table: 'school_guardian', column: 'guardian_id' },
     class_domain: { prefix: 'CLD', table: 'class_domain', column: 'domain_id' },
     class_group: { prefix: 'CLG', table: 'class_group', column: 'group_id' },
     class_arm: { prefix: 'CLA', table: 'class_arm', column: 'arm_id' },
@@ -12,7 +14,7 @@ const sources = Object.freeze({
     subject_assignment: { prefix: 'ASG', table: 'subject_assignment', column: 'assignment_id' },
     attendance: { prefix: 'ATT', table: 'attendance', column: 'attendance_id' },
     announcement: { prefix: 'ANN', table: 'announcement', column: 'announcement_id' },
-    grade: { prefix: 'GRD', table: 'student_grades', column: 'grade_id' },
+    grade: { prefix: 'GRD', table: 'student_grade', column: 'grade_id' },
     time_slot: { prefix: 'SLT', table: 'timetable_slot', column: 'slot_id' },
 });
 

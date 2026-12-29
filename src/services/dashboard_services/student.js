@@ -6,7 +6,7 @@ const { getCurrentDay, getCurrentDayName } = require('../../utils/dateUtils');
 const getMyDetailsStudent = async (student_id) => {
     const [data] = await connectionPool.execute(`
         SELECT
-            stu.admission_no,
+            stu.student_id,
             stu.year_admitted,
             cd.domain_name AS class_domain,
             cd.domain_id,
@@ -17,19 +17,19 @@ const getMyDetailsStudent = async (student_id) => {
             usr.fName AS student_fName,
             usr.mName AS student_mName,
             usr.lName AS student_lName,
-            usr.contact AS student_contact,
+            usr.phone AS student_contact,
             usr.gender,
-            sg.fName AS guardian_fName,
-            sg.mName AS guardian_mName,
-            sg.lName AS guardian_lName,
-            sg.contact AS guardian_contact
-        FROM users usr
-        LEFT JOIN school_student stu
-            ON stu.admission_no = usr.user_id
-        LEFT JOIN student_guardian sg
-            ON sg.guardian_id = stu.guardian_id
+            gu.fName AS guardian_fName,
+            gu.mName AS guardian_mName,
+            gu.lName AS guardian_lName,
+            gu.phone AS guardian_contact
+        FROM user usr
+        JOIN school_student stu
+            ON stu.student_id = usr.user_id
+        LEFT JOIN user gu
+            ON gu.user_id = stu.guardian_id
         LEFT JOIN student_class sc
-            ON sc.admission_no = usr.user_id
+            ON sc.student_id = usr.user_id
         LEFT JOIN class_arm ca
             ON sc.arm_id = ca.arm_id
         LEFT JOIN class_group cg
@@ -37,98 +37,68 @@ const getMyDetailsStudent = async (student_id) => {
         LEFT JOIN class_domain cd
             ON cg.domain_id = cd.domain_id
         WHERE usr.user_id = ? AND usr.user_role = 'student'
-        ORDER BY usr.user_id
     `, [student_id]);
 
     if (data.length === 0) throw new NotFoundError('Student not found');
 
     const [total] = await connectionPool.execute(
-        `SELECT * FROM student_class WHERE arm_id = ?`,
+        `SELECT COUNT(*) AS class_total FROM student_class WHERE arm_id = ?`,
         [data[0].arm_id]
     );
 
-    return { ...data[0], class_total: total.length };
+    return { ...data[0], class_total: Number(total[0].class_total) };
 };
 
-const getCurrentAttendanceStudent = async (arm_id, student_id) =>{
+const getCurrentAttendanceStudent = async (arm_id, student_id) => {
 
     const today = getCurrentDay();
 
     const [attendance] = await connectionPool.execute(`
-        SELECT 
+        SELECT
             attendance_id
         FROM attendance
-        WHERE class_arm = ? 
+        WHERE class_arm = ?
         AND date_taken = ?
     `, [arm_id, today]);
 
-    if(attendance.length === 0) throw new NotFoundError('Attendance has not been recorded for today');
+    if (attendance.length === 0) throw new NotFoundError('Attendance has not been recorded for today');
 
     const [record] = await connectionPool.execute(`
-        SELECT 
-            *
+        SELECT
+            status
         FROM attendance_record
-        WHERE attendance_id = ?
-    `, [attendance[0].attendance_id]);
-    
-    const student_record = record.filter(r => r.student_id === student_id);
-        console.log({attendance_status: student_record[0].status});
-    return {attendance_status: student_record[0].status};
+        WHERE attendance_id = ? AND student_id = ?
+    `, [attendance[0].attendance_id, student_id]);
+
+    if (record.length === 0) throw new NotFoundError('You were not marked in today\'s attendance');
+
+    return { attendance_status: record[0].status };
 }
 
-const getOverallAttendance = async (arm_id, student_id) =>{
+const getOverallAttendance = async (arm_id, student_id) => {
 
     const [attendance] = await connectionPool.execute(`
-        SELECT 
+        SELECT
             attendance_id
         FROM attendance
         WHERE class_arm = ?
     `, [arm_id]);
 
-    if(attendance.length === 0) throw new NotFoundError('No attendance taken for your class yet');
+    if (attendance.length === 0) throw new NotFoundError('No attendance taken for your class yet');
 
-    const map = new Map();
-    for (let att of attendance){
-        
-        const student_record = await getRecord(att.attendance_id, student_id);
-        map.set(att.attendance_id, { ...att, student_record});
-    }
-    
-    let total_att = 0, present = 0, absent = 0;
+    const [present] = await connectionPool.execute(`
+        SELECT
+            COUNT(*) AS total_present
+        FROM attendance att
+        JOIN attendance_record ar
+            ON ar.attendance_id = att.attendance_id
+        WHERE att.class_arm = ? AND ar.student_id = ? AND ar.status = 'present'
+    `, [arm_id, student_id]);
 
-    map.forEach(el =>{
-
-        total_att++;
-
-        el.student_record.forEach(rec=>{
-
-            rec.status === 'present'? present++ : absent++;
-        })
-    })
-   
-    return {percentage_present: total_att === 0 ? 0 : (present / total_att)*100 }
+    return { percentage_present: Math.round((Number(present[0].total_present) / attendance.length) * 100) }
 }
 
-const getRecord = async (attendance_id, student_id) => {
-
-    const [data] = await connectionPool.execute(`
-        SELECT 
-            ar.student_id,
-            ar.status
-        FROM attendance_record ar
-        WHERE attendance_id = ?
-    `, [attendance_id]);
-
-    if (data.length === 0) throw new ErrorHandler('Attendance has not been taken yet for this class', 404);
-
-    if (student_id) {
-        return data.filter(rec => rec.student_id === student_id);
-    }
-
-    return data;
-}
-
-const getTimeTableStudent = async (class_arm) =>{
+const getTimeTableStudent = async (class_arm) => {
 
     const today = getCurrentDayName();
 
@@ -143,12 +113,12 @@ const getTimeTableStudent = async (class_arm) =>{
         FROM timetable_slot ts
         LEFT JOIN subject_assignment sa ON sa.assignment_id = ts.assignment_id
         LEFT JOIN subject sub ON sub.subject_id = sa.subject_id
-        LEFT JOIN users usr ON usr.user_id = ts.teacher_id
+        LEFT JOIN user usr ON usr.user_id = ts.teacher_id
         WHERE ts.arm_id = ? AND ts.day_of_week = ?
-        ORDER BY FIELD(ts.day_of_week, 'monday','tuesday','wednesday','thursday','friday'), ts.slot_id   
+        ORDER BY ts.time_allocated
     `, [class_arm, today]);
 
     return data;
 }
 
-module.exports = {getTimeTableStudent, getMyDetailsStudent, getCurrentAttendanceStudent, getOverallAttendance};
+module.exports = { getTimeTableStudent, getMyDetailsStudent, getCurrentAttendanceStudent, getOverallAttendance };

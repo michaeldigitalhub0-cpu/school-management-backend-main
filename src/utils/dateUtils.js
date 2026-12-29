@@ -25,3 +25,9 @@ exports.getCurrentDayName = () => {
         weekday: 'long',
     }).format(new Date()).toLowerCase();
 };
+
+// The Nigerian school year starts in September: Nov 2026 -> "2026/2027", Mar 2027 -> "2026/2027"
+exports.getCurrentSession = () => {
+    const [year, month] = exports.getCurrentDay().split('-').map(Number);
+    return month >= 9 ? `${year}/${year + 1}` : `${year - 1}/${year}`;
+};

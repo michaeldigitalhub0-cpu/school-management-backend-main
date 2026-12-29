@@ -38,7 +38,9 @@ const insertSlots = async (connection, class_arm, class_group, period) => {
             for (const day of DAYS) {
                 const slot_id = await generateID('time_slot', connection);
                 await connection.execute(
-                    `INSERT INTO timetable_slot VALUES (?, ?, NULL, NULL, ?, ?)`,
+                    `INSERT INTO timetable_slot
+                     (slot_id, arm_id, assignment_id, teacher_id, day_of_week, time_allocated)
+                     VALUES (?, ?, NULL, NULL, ?, ?)`,
                     [slot_id, class_arm, day, slot.time]
                 );
             }
@@ -56,7 +58,9 @@ const insertSlots = async (connection, class_arm, class_group, period) => {
 
             const slot_id = await generateID('time_slot', connection);
             await connection.execute(
-                `INSERT INTO timetable_slot VALUES (?, ?, ?, ?, ?, ?)`,
+                `INSERT INTO timetable_slot
+                 (slot_id, arm_id, assignment_id, teacher_id, day_of_week, time_allocated)
+                 VALUES (?, ?, ?, ?, ?, ?)`,
                 [slot_id, class_arm, assignment[0].assignment_id, assignment[0].teacher_id, day, slot.time]
             );
         }
@@ -97,9 +101,9 @@ const getTimetableByArm = async (arm_id) => {
             FROM timetable_slot ts
             LEFT JOIN subject_assignment sa ON sa.assignment_id = ts.assignment_id
             LEFT JOIN subject sub ON sub.subject_id = sa.subject_id
-            LEFT JOIN users usr ON usr.user_id = ts.teacher_id
+            LEFT JOIN user usr ON usr.user_id = ts.teacher_id
             WHERE ts.arm_id = ?
-            ORDER BY FIELD(ts.day_of_week, 'monday','tuesday','wednesday','thursday','friday'), ts.slot_id
+            ORDER BY FIELD(ts.day_of_week, 'monday','tuesday','wednesday','thursday','friday'), ts.time_allocated
         `, [arm_id]
     );
 
@@ -117,11 +121,11 @@ const getMyTimetableTodayStudent = async (student_id) => {
                 usr.fName AS teacher_fName,
                 usr.lName AS teacher_lName
             FROM student_class sc
-            LEFT JOIN timetable_slot ts ON ts.arm_id = sc.arm_id
+            JOIN timetable_slot ts ON ts.arm_id = sc.arm_id
             LEFT JOIN subject_assignment sa ON sa.assignment_id = ts.assignment_id
             LEFT JOIN subject sub ON sub.subject_id = sa.subject_id
-            LEFT JOIN users usr ON usr.user_id = ts.teacher_id
-            WHERE sc.admission_no = ? AND ts.day_of_week = ?
+            LEFT JOIN user usr ON usr.user_id = ts.teacher_id
+            WHERE sc.student_id = ? AND ts.day_of_week = ?
             ORDER BY ts.time_allocated
         `, [student_id, today]
     );
@@ -134,7 +138,7 @@ const getMyTimetableTodayTeacher = async (teacher_id) => {
 
     const [slots] = await connectionPool.execute(
         `
-            SELECT 
+            SELECT
                 cg.group_name,
                 ca.arm_name,
                 ts.time_allocated,
@@ -142,20 +146,45 @@ const getMyTimetableTodayTeacher = async (teacher_id) => {
                 s.subject_name
             FROM timetable_slot ts
             JOIN class_arm ca
-            ON ca.arm_id = ts.arm_id
+                ON ca.arm_id = ts.arm_id
             JOIN class_group cg
-            ON cg.group_id = ca.group_id
+                ON cg.group_id = ca.group_id
             JOIN subject_assignment sa
-            ON sa.teacher_id = ts.teacher_id
+                ON sa.assignment_id = ts.assignment_id
             JOIN subject s
-            ON s.subject_id = sa.subject_id
+                ON s.subject_id = sa.subject_id
             WHERE ts.teacher_id = ? AND ts.day_of_week = ?
-            ORDER BY ts.slot_id
+            ORDER BY ts.time_allocated
         `, [teacher_id, today]
     );
 
     return slots;
 };
+
+const getTimeTableGuardian = async (guardian_id, student_id) => {
+
+    const today = getCurrentDayName();
+
+    const [slots] = await connectionPool.execute(
+        `
+            SELECT
+                ts.time_allocated,
+                COALESCE(sub.subject_name, 'Break') AS subject_name,
+                usr.fName AS teacher_fName,
+                usr.lName AS teacher_lName
+            FROM student_class sc
+            JOIN school_student ss ON ss.student_id = sc.student_id
+            JOIN timetable_slot ts ON ts.arm_id = sc.arm_id
+            LEFT JOIN subject_assignment sa ON sa.assignment_id = ts.assignment_id
+            LEFT JOIN subject sub ON sub.subject_id = sa.subject_id
+            LEFT JOIN user usr ON usr.user_id = ts.teacher_id
+            WHERE ss.student_id = ? AND ss.guardian_id = ? AND ts.day_of_week = ?
+            ORDER BY ts.time_allocated
+        `, [student_id, guardian_id, today]
+    );
+
+    return slots;
+}
 
 const updateTimeTable = async (table) => {
     const { class_domain, class_group, class_arm, period } = table;
@@ -211,11 +240,12 @@ const removeTimeTable = async (arm_id) => {
     }
 };
 
-module.exports = { 
+module.exports = {
     createTimeTable,
-    updateTimeTable, 
-    removeTimeTable, 
-    getTimetableByArm, 
-    getMyTimetableTodayStudent, 
-    getMyTimetableTodayTeacher 
+    updateTimeTable,
+    removeTimeTable,
+    getTimetableByArm,
+    getMyTimetableTodayStudent,
+    getMyTimetableTodayTeacher,
+    getTimeTableGuardian
 };
