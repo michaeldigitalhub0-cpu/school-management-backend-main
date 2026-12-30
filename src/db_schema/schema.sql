@@ -41,8 +41,7 @@ CREATE TABLE user (
             'student',
             'guardian',
             'bursary',
-            'principal',
-            'director'
+            'principal'
         )
     )
 );
@@ -245,7 +244,7 @@ CREATE TABLE student_grade (
     firstCA DECIMAL(4, 1) NOT NULL DEFAULT 0.0,
     secondCA DECIMAL(4, 1) NOT NULL DEFAULT 0.0,
     exam DECIMAL(4, 1) NOT NULL DEFAULT 0.0,
-    total DECIMAL(4, 1) NOT NULL DEFAULT 0.0,
+    total DECIMAL(4,1) AS (firstCA + secondCA + exam) STORED,
     PRIMARY KEY (grade_id),
     FOREIGN KEY (student_id) REFERENCES school_student (student_id) ON DELETE CASCADE,
     FOREIGN KEY (assignment_id) REFERENCES subject_assignment (assignment_id) ON DELETE CASCADE,
@@ -395,23 +394,3 @@ GROUP BY
     fs.term,
     fs.fee_name,
     fs.amount;
-
--- =====================================================================
--- 11. TRIGGERS (single-statement bodies, so no DELIMITER is needed)
--- =====================================================================
-
-CREATE TRIGGER trg_grades_total_insert
-BEFORE INSERT ON student_grade
-FOR EACH ROW
-SET NEW.total = NEW.firstCA + NEW.secondCA + NEW.exam;
-
-CREATE TRIGGER trg_grades_total_update
-BEFORE UPDATE ON student_grade
-FOR EACH ROW
-SET NEW.total = NEW.firstCA + NEW.secondCA + NEW.exam;
-
-CREATE TRIGGER trg_payments_no_delete
-BEFORE DELETE ON fee_payment
-FOR EACH ROW
-SIGNAL SQLSTATE '45000'
-SET MESSAGE_TEXT = 'Payments cannot be deleted. Void them instead.';
